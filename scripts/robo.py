@@ -155,7 +155,7 @@ def step_credentials() -> tuple[str, str]:
 
     print(f"\n{c.bold}── PASSO 1 · CREDENCIAIS DA CONTA DERIV ──{RESET}")
     if saved_tok:
-        raw = input(f"  {c.cyan}Token Deriv [Enter = usar o guardado]:{RESET} ").strip()
+        raw = ask_secret("Token Deriv [Enter = usar o guardado]")
         token = raw if raw else saved_tok
     else:
         print(f"  {c.dim}(crie um token em app.deriv.com → Configurações → API){RESET}")

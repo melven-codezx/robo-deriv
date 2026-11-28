@@ -72,6 +72,7 @@ def load_day() -> dict:
 
 
 def save_day(s: dict) -> None:
+    os.makedirs(os.path.dirname(DAILY_STATE), exist_ok=True)  # data/ pode não existir (gitignore)
     with open(DAILY_STATE, "w") as f:
         json.dump(s, f, indent=2)
 

@@ -18,10 +18,22 @@ if [ -x .venv/bin/pip ] || [ -x .venv/bin/pip3 ]; then
 else
     echo "=== [2/4] A instalar pip (bootstrap — Termux) ==="
     .venv/bin/python - <<'PY'
-import urllib.request
-urllib.request.urlretrieve("https://bootstrap.pypa.io/get-pip.py", "/tmp/get-pip-robo.py")
+import os, runpy, sys, tempfile, urllib.request
+# Android/Termux: /tmp NÃO existe -> usar TMPDIR ou a pasta atual
+url = "https://bootstrap.pypa.io/get-pip.py"
+p = None
+for d in (tempfile.gettempdir(), os.getcwd()):
+    try:
+        p = os.path.join(d, "get-pip-robo.py")
+        urllib.request.urlretrieve(url, p)
+        break
+    except OSError:
+        p = None
+if not p:
+    raise SystemExit("Sem pasta temporária gravável")
+sys.argv = [p, "--quiet"]
+runpy.run_path(p, run_name="__main__")
 PY
-    .venv/bin/python /tmp/get-pip-robo.py --quiet
 fi
 
 echo "=== [3/4] A instalar dependências ==="
@@ -29,12 +41,15 @@ case "${PREFIX:-}" in
   *com.termux*)
     REQ="requirements-termux.txt"
     echo "    (Termux detetado — só dependências mínimas do robô)"
+    .venv/bin/python -m pip install -r "$REQ" --quiet
+    # também no python do sistema: permite correr `python scripts/robo.py`
+    python3 -m pip install -r "$REQ" --quiet || true
     ;;
   *)
     REQ="requirements.txt"
+    .venv/bin/python -m pip install -r "$REQ" --quiet
     ;;
 esac
-.venv/bin/python -m pip install -r "$REQ" --quiet
 
 echo "=== [4/4] Verificação ==="
 .venv/bin/python -c "import websockets, dotenv; print('✅ dependências OK')"
