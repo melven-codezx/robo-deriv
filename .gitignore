@@ -1,0 +1,15 @@
+# Credenciais — NUNCA publicar
+config/.env
+
+# Ambiente / dependências
+.venv/
+__pycache__/
+*.pyc
+
+# Dados operacionais (tiques, payouts, logs)
+data/
+logs/
+*.log
+
+# Sistema
+.DS_Store

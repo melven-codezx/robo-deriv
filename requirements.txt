@@ -1,0 +1,15 @@
+# === Agente de Trading Dígitos (Deriv) — Dependências ===
+# API da Deriv: WebSocket (wss://api.derivws.com/websockets/v3)
+
+# Cliente WebSocket assíncrono (essencial para a API da Deriv)
+websockets>=12.0
+
+# Gestão de configuração / variáveis de ambiente (App ID + Token)
+python-dotenv>=1.0.0
+
+# Análise de dados (distribuição de dígitos, backtests, relatórios)
+pandas>=2.0
+numpy>=1.24
+
+# Relatórios formatados no terminal
+tabulate>=0.9.0

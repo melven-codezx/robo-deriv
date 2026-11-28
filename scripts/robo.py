@@ -1,0 +1,307 @@
+#!/usr/bin/env python3
+"""
+scripts/robo.py — ROBO DERIV · MARTI-ESCUDO v5 — interface interativa para TERMUX.
+
+FLUXO (exigido pelo Supervisor):
+  1) Pergunta o TOKEN (nunca ecoado) — pode guardar em config/.env
+  2) Conta: 1 - Demo (Virtual) | 2 - Real  -> REAL ESTÁ BLOQUEADO por política
+  3) Acede à conta (mostra conta + saldo)
+  4) Pergunta: Stake, TP, SL, Nº de GALES (máx. 4), Duração do TICKET (ticks)
+  5) Inicia o robô (protocolo híbrido: motor OverOne + MARTI-ESCUDO nas perdas)
+
+SEGURANÇA: apenas conta DEMO. Se o token for de conta real, o robô recusa e termina.
+"""
+from __future__ import annotations
+
+import asyncio
+import getpass
+import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE_DIR)
+sys.path.insert(0, os.path.join(BASE_DIR, "scripts"))
+
+from dotenv import load_dotenv  # noqa: E402
+
+from core.deriv_client import DerivClient  # noqa: E402
+from core.marti import MartiEscudo  # noqa: E402
+from core.rest_api import DerivREST, DerivRESTError, RealAccountError  # noqa: E402
+from execute_hybrid import (  # noqa: E402
+    MOTOR, ESCUDO_MIN_RATIO, SessionGuard, enter, escudo_cfg,
+    load_day, save_day,
+)
+
+ENV_PATH = os.path.join(BASE_DIR, "config", ".env")
+GALES_MAX = 4          # máximo permitido (validado por simulação: expo. máx. controlada)
+TICKS_MIN, TICKS_MAX = 1, 10
+
+# ---------------- Cores (fallback limpo sem TTY) ----------------
+USE_COLOR = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+
+
+class C:
+    def __getattr__(self, name):
+        codes = {"bold": "1", "cyan": "96", "green": "92", "red": "91",
+                 "yellow": "93", "pink": "95", "dim": "2", "white": "97",
+                 "bg": "104"}
+        if USE_COLOR:
+            return f"\033[{codes[name]}m"
+        return ""
+
+
+c = C()
+RESET = "\033[0m" if USE_COLOR else ""
+
+
+def banner() -> None:
+    print(f"""{c.bold}{c.cyan}
+   ╔══════════════════════════════════════════════════╗
+   ║      🤖  ROBO DERIV · MARTI-ESCUDO  v5  🤖       ║
+   ║      Motor OverOne + Martingale de Recuperação    ║
+   ║      ⚡  TERMINAL TERMUX  ·  GROK-STYLE  ⚡       ║
+   ╚══════════════════════════════════════════════════╝{RESET}
+{c.dim}   Conta DEMO apenas · Payout Sniper · SL rígido{RESET}""")
+
+
+def ask_float(label: str, default: float, lo: float | None = None,
+              hi: float | None = None) -> float:
+    while True:
+        raw = input(f"  {c.cyan}{label} [{default}]:{RESET} ").strip().replace(",", ".")
+        if raw == "":
+            val = default
+        else:
+            try:
+                val = float(raw)
+            except ValueError:
+                print(f"  {c.red}Valor inválido.{RESET}")
+                continue
+        if (lo is not None and val < lo) or (hi is not None and val > hi):
+            print(f"  {c.red}Fora dos limites ({lo} a {hi}).{RESET}")
+            continue
+        return round(val, 2)
+
+
+def ask_int(label: str, default: int, lo: int, hi: int, nota: str = "") -> int:
+    while True:
+        raw = input(f"  {c.cyan}{label} [{default}]:{RESET} ").strip()
+        if raw == "":
+            val = default
+        else:
+            try:
+                val = int(raw)
+            except ValueError:
+                print(f"  {c.red}Valor inválido.{RESET}")
+                continue
+        if val < lo or val > hi:
+            print(f"  {c.red}{nota or f'Permitido: {lo} a {hi}'}{RESET}")
+            continue
+        return val
+
+
+def ask_secret(label: str) -> str:
+    """Pede segredo sem ecoar. Com stdin tubado usa input() simples."""
+    if sys.stdin.isatty():
+        return getpass.getpass(f"  {c.cyan}{label}:{RESET} ").strip()
+    return input(f"  {c.cyan}{label}:{RESET} ").strip()
+
+
+def save_env(app_id: str, token: str) -> None:
+    os.makedirs(os.path.dirname(ENV_PATH), exist_ok=True)
+    with open(ENV_PATH, "w") as f:
+        f.write(f"DERIV_APP_ID={app_id}\nDERIV_TOKEN={token}\n"
+                f"DERIV_SYMBOL=R_100\n")
+    try:
+        os.chmod(ENV_PATH, 0o600)
+    except OSError:
+        pass
+    print(f"  {c.green}✅ Credenciais guardadas em config/.env (permissões 600){RESET}")
+
+
+def step_credentials() -> tuple[str, str]:
+    load_dotenv(ENV_PATH)
+    saved_app = os.environ.get("DERIV_APP_ID", "")
+    saved_tok = os.environ.get("DERIV_TOKEN", "")
+
+    print(f"\n{c.bold}── PASSO 1 · CREDENCIAIS DA CONTA DERIV ──{RESET}")
+    if saved_tok:
+        raw = input(f"  {c.cyan}Token Deriv [Enter = usar o guardado]:{RESET} ").strip()
+        token = raw if raw else saved_tok
+    else:
+        print(f"  {c.dim}(crie um token em app.deriv.com → Configurações → API){RESET}")
+        token = ask_secret("Token Deriv (não será visível)")
+    if not token:
+        print(f"{c.red}Token vazio — impossível continuar.{RESET}")
+        sys.exit(2)
+
+    app_id = saved_app or "1089"
+    raw = input(f"  {c.cyan}App ID [{app_id}]:{RESET} ").strip()
+    app_id = raw or app_id
+
+    if token != saved_tok:
+        raw = input(f"  {c.cyan}Guardar token em config/.env? (s/N):{RESET} ").strip().lower()
+        if raw == "s":
+            save_env(app_id, token)
+    return app_id, token
+
+
+def step_account_type() -> None:
+    print(f"\n{c.bold}── PASSO 2 · TIPO DE CONTA ──{RESET}")
+    print(f"  1 - Demo (Virtual)")
+    print(f"  2 - Real")
+    op = input(f"  {c.cyan}Opção [1]:{RESET} ").strip() or "1"
+    if op == "2":
+        print(f"""
+  {c.red}{c.bold}🚫 OPERAÇÕES EM CONTA REAL — BLOQUEADAS POR POLÍTICA DE SEGURANÇA.{RESET}
+  {c.red}   Este agente opera EXCLUSIVAMENTE em conta DEMO (virtual).{RESET}
+  {c.red}   A terminar por segurança. Reinicie e escolha a opção 1.{RESET}""")
+        sys.exit(2)
+    if op != "1":
+        print(f"  {c.red}Opção inválida.{RESET}")
+        sys.exit(2)
+
+
+async def step_connect(app_id: str, token: str):
+    print(f"\n{c.bold}── PASSO 3 · LIGAR À CONTA ──{RESET}")
+    rest = DerivREST(app_id, token)
+    try:
+        demo = rest.get_demo_account()
+    except RealAccountError as e:
+        print(f"\n  {c.red}{c.bold}🛑 CONTA REAL DETETADA — PARADO IMEDIATAMENTE:{RESET}\n  {e}")
+        sys.exit(2)
+    except DerivRESTError as e:
+        print(f"  {c.red}❌ Token/App ID inválidos ou sem acesso: {e}{RESET}")
+        sys.exit(2)
+
+    ws_url = rest.get_demo_ws_url(demo["account_id"])
+    client = DerivClient(ws_url=ws_url)
+    await client.connect()
+    bal = await client.send({"balance": 1})
+    b = bal.get("balance", {})
+    loginid = str(b.get("loginid", ""))
+    if loginid.upper().startswith("CR"):
+        print(f"\n  {c.red}{c.bold}🛑 loginid {loginid} é de CONTA REAL — BLOQUEADO.{RESET}")
+        await client.close()
+        sys.exit(2)
+    print(f"  {c.green}✅ Conta DEMO ligada: {loginid} · "
+          f"Saldo: {b.get('balance')} {b.get('currency')}{RESET}")
+    return client, demo
+
+
+def step_params() -> dict:
+    print(f"\n{c.bold}── PASSO 4 · PARÂMETROS DA SESSÃO ──{RESET}")
+    stake = ask_float("Stake (USD)", 1.00, lo=0.35, hi=10000)
+    tp = ask_float("TP da sessão (+USD)", 1.50, lo=0.10)
+    sl = ask_float("SL da sessão (-USD)", -10.00, hi=-0.35)
+    print(f"  {c.yellow}ℹ️  Máximo de gales permitido: {GALES_MAX} "
+          f"(teto de segurança do MARTI-ESCUDO){RESET}")
+    gales = ask_int("Nº de gales", GALES_MAX, 1, GALES_MAX,
+                    nota=f"Máximo permitido: {GALES_MAX}")
+    print(f"  {c.yellow}ℹ️  Duração do ticket: a estratégia foi validada com "
+          f"1 TICK (~1 segundo em R_100){RESET}")
+    ticks = ask_int("Duração do ticket (ticks)", TICKS_MIN, TICKS_MIN, TICKS_MAX,
+                    nota=f"Permitido: {TICKS_MIN} a {TICKS_MAX} ticks")
+    return {"stake": stake, "tp": tp, "sl": sl, "gales": gales, "ticks": ticks}
+
+
+async def run_robot(client: DerivClient, p: dict) -> None:
+    print(f"""
+{c.bold}── PASSO 5 · 🤖 ROBÔ A OPERAR ──{RESET}
+  {c.pink}Protocolo HÍBRIDO:{RESET} Motor OverOne (stake {p['stake']:.2f})
+  {c.pink}Recuperação:{RESET} MARTI-ESCUDO (gales até {p['gales']})
+  {c.pink}Sessão:{RESET} TP +{p['tp']:.2f} / SL {p['sl']:.2f} (rígido) · ticket {p['ticks']} tick(s)
+  {c.dim}Ctrl+C para parar a qualquer momento{RESET}
+""")
+
+    guard = SessionGuard(p["sl"], p["tp"])
+    day = load_day()
+    escudo = escudo_cfg(p["stake"], p["gales"])
+    marti = MartiEscudo(escudo)
+    mode = "MOTOR"
+    recovery_target = 0.0
+    entries = wins = losses = cycles = red = 0
+
+    while not guard.done():
+        if mode == "MOTOR":
+            stake = round(min(p["stake"], guard.headroom()), 2)
+            if stake <= 0:
+                break
+            status, profit = await enter(client, "R_100", MOTOR["contract"],
+                                         MOTOR["barrier"], stake, MOTOR["min_ratio"],
+                                         "motor[OverOne]", day, duration=p["ticks"])
+            if status == "skipped":
+                await asyncio.sleep(5)
+                continue
+            entries += 1
+            guard.pnl = round(guard.pnl + profit, 2)
+            icon = f"{c.green}🟢{RESET}" if status == "won" else f"{c.red}🔴{RESET}"
+            print(f"  {icon} MOTOR · stake {stake:.2f} → {status} ({profit:+.2f})"
+                  f" {c.dim}│ sessão: {guard.pnl:+.2f}{RESET}")
+            if status == "won":
+                wins += 1
+            else:
+                losses += 1
+                recovery_target = round(guard.pnl - profit, 2)
+                mode = "ESCUDO"
+                marti.reset()
+                print(f"  {c.yellow}🛡️ MARTI-ESCUDO até recuperar {recovery_target:+.2f}{RESET}")
+        else:
+            step = 0
+            while True:
+                step += 1
+                stake = round(min(marti.next_stake(), guard.headroom()), 2)
+                if stake <= 0:
+                    print(f"  {c.red}🛑 SL da sessão durante recuperação{RESET}")
+                    break
+                status, profit = await enter(client, "R_100", escudo.contract_type,
+                                             escudo.barrier, stake, ESCUDO_MIN_RATIO,
+                                             f"marti[Escudo]@passo{step}", day,
+                                             duration=p["ticks"])
+                if status == "skipped":
+                    break
+                entries += 1
+                guard.pnl = round(guard.pnl + profit, 2)
+                cyc = marti.record(status == "won", stake)
+                icon = f"{c.green}🟢{RESET}" if status == "won" else f"{c.red}🔴{RESET}"
+                print(f"  {icon} ESCUDO passo {step} · stake {stake:.2f} → {status} "
+                      f"({profit:+.2f}) {c.dim}│ sessão: {guard.pnl:+.2f}{RESET}")
+                if cyc != 0.0:
+                    cycles += 1
+                    if cyc < 0:
+                        red += 1
+                    break
+            if guard.done() is None and guard.pnl >= recovery_target:
+                mode = "MOTOR"
+                print(f"  {c.green}✅ Recuperação concluída ({guard.pnl:+.2f}) "
+                      f"— volta ao MOTOR{RESET}")
+
+    stop = guard.done() or "FIM"
+    print(f"""
+{c.bold}══════ 🎯 SESSÃO TERMINADA · {stop} ══════{RESET}
+  Entradas: {entries} ({wins}W/{losses}L motor) · ciclos escudo: {cycles} ({red} vermelhos)
+  {c.bold}PnL da sessão: {guard.pnl:+.2f}{RESET} · PnL do dia: {day['pnl']:+.2f}
+""")
+
+
+async def main() -> int:
+    banner()
+    app_id, token = step_credentials()
+    step_account_type()
+    client, _demo = await step_connect(app_id, token)
+    try:
+        p = step_params()
+        await run_robot(client, p)
+    finally:
+        await client.close()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(asyncio.run(main()))
+    except KeyboardInterrupt:
+        print(f"\n{c.yellow}⏹️  Robô parado pelo utilizador.{RESET}")
+        sys.exit(130)
+    except RealAccountError as e:
+        print(f"\n  {c.red}🛑 CONTA REAL DETETADA — PARADO:\n  {e}{RESET}")
+        sys.exit(2)
