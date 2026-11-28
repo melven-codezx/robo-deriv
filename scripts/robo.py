@@ -14,7 +14,6 @@ SEGURANÇA: apenas conta DEMO. Se o token for de conta real, o robô recusa e te
 from __future__ import annotations
 
 import asyncio
-import getpass
 import os
 import sys
 
@@ -77,7 +76,12 @@ def ask_float(label: str, default: float, lo: float | None = None,
                 print(f"  {c.red}Valor inválido.{RESET}")
                 continue
         if (lo is not None and val < lo) or (hi is not None and val > hi):
-            print(f"  {c.red}Fora dos limites ({lo} a {hi}).{RESET}")
+            lim = []
+            if lo is not None:
+                lim.append(f"mínimo {lo}")
+            if hi is not None:
+                lim.append(f"máximo {hi}")
+            print(f"  {c.red}Fora do permitido ({' e '.join(lim)}).{RESET}")
             continue
         return round(val, 2)
 
@@ -100,10 +104,36 @@ def ask_int(label: str, default: int, lo: int, hi: int, nota: str = "") -> int:
 
 
 def ask_secret(label: str) -> str:
-    """Pede segredo sem ecoar. Com stdin tubado usa input() simples."""
-    if sys.stdin.isatty():
-        return getpass.getpass(f"  {c.cyan}{label}:{RESET} ").strip()
-    return input(f"  {c.cyan}{label}:{RESET} ").strip()
+    """Pede segredo SEM ecoar (mostra ***). Funciona no Termux (termios raw)."""
+    if not sys.stdin.isatty():
+        return input(f"  {c.cyan}{label}:{RESET} ").strip()
+    import termios
+    import tty
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    try:
+        print(f"  {c.cyan}{label} (oculto):{RESET} ", end="", flush=True)
+        tty.setraw(fd)
+        buf = ""
+        while True:
+            ch = sys.stdin.read(1)
+            if ch in ("\r", "\n"):
+                break
+            if ch in ("\x7f", "\x08"):          # backspace
+                if buf:
+                    buf = buf[:-1]
+                    print("\b \b", end="", flush=True)
+                continue
+            if ch == "\x03":                     # Ctrl+C
+                raise KeyboardInterrupt
+            if ch == "\x04":                     # Ctrl+D
+                break
+            buf += ch
+            print("*", end="", flush=True)
+        print()
+        return buf.strip()
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
 
 
 def save_env(app_id: str, token: str) -> None:
@@ -191,8 +221,8 @@ async def step_connect(app_id: str, token: str):
 def step_params() -> dict:
     print(f"\n{c.bold}── PASSO 4 · PARÂMETROS DA SESSÃO ──{RESET}")
     stake = ask_float("Stake (USD)", 1.00, lo=0.35, hi=10000)
-    tp = ask_float("TP da sessão (+USD)", 1.50, lo=0.10)
-    sl = ask_float("SL da sessão (-USD)", -10.00, hi=-0.35)
+    tp = ask_float("TP da sessão (lucro alvo, USD)", 1.50, lo=0.10)
+    sl_mag = ask_float("SL da sessão (perda máxima, USD) — ex.: 10", 10.00, lo=0.35)
     print(f"  {c.yellow}ℹ️  Máximo de gales permitido: {GALES_MAX} "
           f"(teto de segurança do MARTI-ESCUDO){RESET}")
     gales = ask_int("Nº de gales", GALES_MAX, 1, GALES_MAX,
@@ -201,7 +231,7 @@ def step_params() -> dict:
           f"1 TICK (~1 segundo em R_100){RESET}")
     ticks = ask_int("Duração do ticket (ticks)", TICKS_MIN, TICKS_MIN, TICKS_MAX,
                     nota=f"Permitido: {TICKS_MIN} a {TICKS_MAX} ticks")
-    return {"stake": stake, "tp": tp, "sl": sl, "gales": gales, "ticks": ticks}
+    return {"stake": stake, "tp": tp, "sl": -sl_mag, "gales": gales, "ticks": ticks}
 
 
 async def run_robot(client: DerivClient, p: dict) -> None:

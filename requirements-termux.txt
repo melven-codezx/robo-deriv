@@ -1,0 +1,3 @@
+# Dependências mínimas do robô (Termux — sem compilação nativa)
+websockets>=12.0
+python-dotenv>=1.0.0
