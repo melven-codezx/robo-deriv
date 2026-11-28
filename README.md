@@ -7,7 +7,7 @@ Autonomous trading agent for the Deriv **Digits** market, **demo account only**.
 ## 📱 INSTALAR NO TERMUX
 ```bash
 pkg update && pkg install python git
-git clone https://github.com/<user>/robo-deriv && cd robo-deriv
+git clone https://github.com/melven-codezx/robo-deriv && cd robo-deriv
 bash setup.sh
 python scripts/robo.py        # 🤖 robô interativo (pergunta tudo)
 ```
