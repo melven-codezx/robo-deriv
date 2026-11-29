@@ -220,6 +220,12 @@ async def step_connect(app_id: str, token: str):
 
 def step_params() -> dict:
     print(f"\n{c.bold}── PASSO 4 · PARÂMETROS DA SESSÃO ──{RESET}")
+    default_sym = os.environ.get("DERIV_SYMBOL", "R_100")
+    print(f"  {c.yellow}ℹ️  Validado pela equipa: R_100 · outros pares funcionam mas o "
+          f"Payout Sniper bloqueia payouts baixos{RESET}")
+    sym = input(f"  {c.cyan}Par/Índice [{default_sym}] (ex.: R_100, R_75, R_50, R_25, R_10):"
+                f"{RESET} ").strip().upper()
+    symbol = sym or default_sym
     stake = ask_float("Stake (USD)", 1.00, lo=0.35, hi=10000)
     tp = ask_float("TP da sessão (lucro alvo, USD)", 1.50, lo=0.10)
     sl_mag = ask_float("SL da sessão (perda máxima, USD) — ex.: 10", 10.00, lo=0.35)
@@ -231,13 +237,14 @@ def step_params() -> dict:
           f"1 TICK (~1 segundo em R_100){RESET}")
     ticks = ask_int("Duração do ticket (ticks)", TICKS_MIN, TICKS_MIN, TICKS_MAX,
                     nota=f"Permitido: {TICKS_MIN} a {TICKS_MAX} ticks")
-    return {"stake": stake, "tp": tp, "sl": -sl_mag, "gales": gales, "ticks": ticks}
+    return {"symbol": symbol, "stake": stake, "tp": tp, "sl": -sl_mag,
+            "gales": gales, "ticks": ticks}
 
 
 async def run_robot(client: DerivClient, p: dict) -> None:
     print(f"""
 {c.bold}── PASSO 5 · 🤖 ROBÔ A OPERAR ──{RESET}
-  {c.pink}Protocolo HÍBRIDO:{RESET} Motor OverOne (stake {p['stake']:.2f})
+  {c.pink}Protocolo HÍBRIDO:{RESET} Motor OverOne ({p['symbol']}, stake {p['stake']:.2f})
   {c.pink}Recuperação:{RESET} MARTI-ESCUDO (gales até {p['gales']})
   {c.pink}Sessão:{RESET} TP +{p['tp']:.2f} / SL {p['sl']:.2f} (rígido) · ticket {p['ticks']} tick(s)
   {c.dim}Ctrl+C para parar a qualquer momento{RESET}
@@ -256,7 +263,7 @@ async def run_robot(client: DerivClient, p: dict) -> None:
             stake = round(min(p["stake"], guard.headroom()), 2)
             if stake <= 0:
                 break
-            status, profit = await enter(client, "R_100", MOTOR["contract"],
+            status, profit = await enter(client, p["symbol"], MOTOR["contract"],
                                          MOTOR["barrier"], stake, MOTOR["min_ratio"],
                                          "motor[OverOne]", day, duration=p["ticks"])
             if status == "skipped":
@@ -283,7 +290,7 @@ async def run_robot(client: DerivClient, p: dict) -> None:
                 if stake <= 0:
                     print(f"  {c.red}🛑 SL da sessão durante recuperação{RESET}")
                     break
-                status, profit = await enter(client, "R_100", escudo.contract_type,
+                status, profit = await enter(client, p["symbol"], escudo.contract_type,
                                              escudo.barrier, stake, ESCUDO_MIN_RATIO,
                                              f"marti[Escudo]@passo{step}", day,
                                              duration=p["ticks"])
