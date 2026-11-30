@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dotenv import load_dotenv  # noqa: E402
 
-from core.deriv_client import DerivClient  # noqa: E402
+from core.deriv_client import DerivAPIError, DerivClient  # noqa: E402
 from core.marti import MartiConfig, MartiEscudo  # noqa: E402
 from core.rest_api import DerivREST, DerivRESTError, RealAccountError  # noqa: E402
 
@@ -40,11 +40,11 @@ ESCUDO_MIN_RATIO = 1.55
 WIN_PROB_FN = {"DIGITUNDER": lambda b: int(b) / 10, "DIGITOVER": lambda b: (9 - int(b)) / 10}
 
 
-def escudo_cfg(base: float, max_depth: int = 4) -> MartiConfig:
-    """MARTI-ESCUDO60 escalado pela stake base (mesmos princípios)."""
+def escudo_cfg(base: float, max_depth: int = 4, profit_factor: float = 0.613) -> MartiConfig:
+    """MARTI-ESCUDO60 escalado pela stake base (profit_factor = payout_real - 1)."""
     return MartiConfig(
         name="MartiEscudo60", contract_type="DIGITUNDER", barrier="6",
-        win_prob=0.60, profit_factor=0.613, base_stake=base,
+        win_prob=0.60, profit_factor=profit_factor, base_stake=base,
         recovery=0.75, max_depth=max_depth, max_stake=round(base * 20, 2),
     )
 
@@ -95,9 +95,20 @@ async def enter(client: DerivClient, symbol: str, contract: str, barrier: str,
                 stake: float, min_ratio: float, tag: str, day: dict,
                 duration: int = 1) -> tuple[str, float]:
     """Uma entrada completa: proposal -> Payout Sniper -> buy -> monitor."""
-    resp = await client.proposal(contract, stake, symbol, barrier=barrier,
-                                 duration=duration, duration_unit="t")
-    prop = resp.get("proposal", {})
+    prop = {}
+    for attempt in range(4):
+        try:
+            resp = await client.proposal(contract, stake, symbol, barrier=barrier,
+                                         duration=duration, duration_unit="t")
+            prop = resp.get("proposal", {})
+            break
+        except DerivAPIError as e:
+            if "RateLimit" in str(e) and attempt < 3:   # limite de velocidade
+                print(f"    ⏳ limite de velocidade da API — a aguardar "
+                      f"{8 * (attempt + 1)}s...")
+                await asyncio.sleep(8 * (attempt + 1))
+                continue
+            raise
     ask = float(prop.get("ask_price", 0))
     payout = float(prop.get("payout", 0))
     ratio = payout / ask if ask else 0
@@ -114,9 +125,18 @@ async def enter(client: DerivClient, symbol: str, contract: str, barrier: str,
     buy = await client.buy(prop.get("id"), ask)
     cid = str(buy.get("buy", {}).get("contract_id", ""))
     status, profit = "open", 0.0
-    for _ in range(90):
-        await asyncio.sleep(1)
-        poc = await client.proposal_open_contract(int(cid))
+    waited = 0
+    while waited < 150:
+        await asyncio.sleep(2)
+        waited += 2
+        try:
+            poc = await client.proposal_open_contract(int(cid))
+        except DerivAPIError as e:
+            if "RateLimit" in str(e):           # limite de velocidade -> esperar
+                await asyncio.sleep(10)
+                waited += 10
+                continue
+            raise
         c = poc.get("proposal_open_contract", {})
         status = str(c.get("status", ""))
         if status in ("won", "lost"):

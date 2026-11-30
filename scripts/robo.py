@@ -218,9 +218,30 @@ async def step_connect(app_id: str, token: str):
     return client, demo
 
 
-def step_params() -> dict:
+async def step_catalog(client: DerivClient) -> str:
+    print(f"\n{c.bold}── PASSO 3.5 · CATÁLOGO INTELIGENTE DE PARES ──{RESET}")
+    raw = input(f"  {c.cyan}Analisar todos os pares e escolher o melhor? (s/N):"
+                f"{RESET} ").strip().lower()
+    if raw != "s":
+        return os.environ.get("DERIV_SYMBOL", "R_100")
+    from core.scanner import format_table, scan_symbols
+    print(f"  {c.dim}a medir payouts reais + últimos 200 dígitos de cada par...{RESET}")
+    rows = await scan_symbols(client)
+    print(format_table(rows, top=10))
+    eligible = [r for r in rows if r.get("ok")]
+    if eligible:
+        b = eligible[0]
+        print(f"\n  🏆 MELHOR PAR: {c.bold}{b['symbol']}{RESET} "
+              f"(score {b['score']:+.4f} · payouts {b['motor_ratio']:.3f}/"
+              f"{b['escudo_ratio']:.3f})")
+        return b["symbol"]
+    print(f"\n  {c.yellow}⚠️ Nenhum par passa os gates do Payout Sniper — a usar R_100.{RESET}")
+    return os.environ.get("DERIV_SYMBOL", "R_100")
+
+
+def step_params(default_symbol: str) -> dict:
     print(f"\n{c.bold}── PASSO 4 · PARÂMETROS DA SESSÃO ──{RESET}")
-    default_sym = os.environ.get("DERIV_SYMBOL", "R_100")
+    default_sym = default_symbol or os.environ.get("DERIV_SYMBOL", "R_100")
     print(f"  {c.yellow}ℹ️  Validado pela equipa: R_100 · outros pares funcionam mas o "
           f"Payout Sniper bloqueia payouts baixos{RESET}")
     sym = input(f"  {c.cyan}Par/Índice [{default_sym}] (ex.: R_100, R_75, R_50, R_25, R_10):"
@@ -252,7 +273,21 @@ async def run_robot(client: DerivClient, p: dict) -> None:
 
     guard = SessionGuard(p["sl"], p["tp"])
     day = load_day()
-    escudo = escudo_cfg(p["stake"], p["gales"])
+    # fator REAL do escudo neste par (payout medido agora, sem comprar)
+    factor = 0.613
+    try:
+        resp = await client.proposal("DIGITUNDER", 1.0, p["symbol"], barrier="6",
+                                     duration=1, duration_unit="t")
+        pr = resp.get("proposal", {})
+        ask = float(pr.get("ask_price", 0))
+        payout = float(pr.get("payout", 0))
+        if ask:
+            factor = round(max(0.3, min(1.2, payout / ask - 1)), 3)
+            print(f"  {c.dim}fator real do escudo em {p['symbol']}: {factor:.3f} "
+                  f"(payout {payout / ask:.3f}){RESET}")
+    except Exception:
+        pass
+    escudo = escudo_cfg(p["stake"], p["gales"], profit_factor=factor)
     marti = MartiEscudo(escudo)
     mode = "MOTOR"
     recovery_target = 0.0
@@ -326,7 +361,8 @@ async def main() -> int:
     step_account_type()
     client, _demo = await step_connect(app_id, token)
     try:
-        p = step_params()
+        sym_default = await step_catalog(client)
+        p = step_params(sym_default)
         await run_robot(client, p)
     finally:
         await client.close()
