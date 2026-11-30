@@ -224,8 +224,9 @@ async def step_catalog(client: DerivClient) -> str:
     if raw != "s":
         return os.environ.get("DERIV_SYMBOL", "R_100")
     from core.scanner import format_table, scan_symbols
-    print(f"  {c.dim}a medir payouts reais + últimos 200 dígitos de cada par...{RESET}")
-    rows = await scan_symbols(client)
+    ticks = int(os.environ.get("SCAN_TICKS", "200") or 200)   # amostra de dígitos
+    print(f"  {c.dim}a medir payouts reais + últimos {ticks} dígitos de cada par...{RESET}")
+    rows = await scan_symbols(client, ticks=ticks)
     print(format_table(rows, top=10))
     eligible = [r for r in rows if r.get("ok")]
     if eligible:

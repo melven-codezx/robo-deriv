@@ -22,8 +22,11 @@ from core.scanner import format_table, scan_symbols  # noqa: E402
 
 async def main() -> int:
     top = 10
+    ticks = 200
     if "--top" in sys.argv:
         top = int(sys.argv[sys.argv.index("--top") + 1])
+    if "--ticks" in sys.argv:
+        ticks = int(sys.argv[sys.argv.index("--ticks") + 1])
 
     load_dotenv(os.path.join(BASE_DIR, "config", ".env"))
     rest = DerivREST(os.environ["DERIV_APP_ID"], os.environ["DERIV_TOKEN"])
@@ -32,8 +35,8 @@ async def main() -> int:
     await client.connect()
     try:
         print(f"\n  🔍 CATÁLOGO INTELIGENTE · a analisar pares/índices "
-              f"(payouts reais + {200} dígitos cada)...\n")
-        rows = await scan_symbols(client)
+              f"(payouts reais + {ticks} dígitos cada)...\n")
+        rows = await scan_symbols(client, ticks=ticks)
         print(format_table(rows, top=top))
         eligible = [r for r in rows if r.get("ok")]
         if eligible:
