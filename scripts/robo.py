@@ -217,14 +217,18 @@ async def step_connect(app_id: str, token: str):
     return client, demo
 
 
-async def step_catalog(client: DerivClient) -> str:
+async def step_catalog(client: DerivClient) -> tuple[str, list]:
     print(f"\n{c.bold}── PASSO 3.5 · CATÁLOGO INTELIGENTE DE PARES ──{RESET}")
     raw = input(f"  {c.cyan}Analisar todos os pares e escolher o melhor? (s/N):"
                 f"{RESET} ").strip().lower()
     if raw != "s":
-        return os.environ.get("DERIV_SYMBOL", "R_100")
+        return os.environ.get("DERIV_SYMBOL", "R_100"), []
+    print(f"  {c.yellow}ℹ️  Amostra de dígitos para análise:{RESET}")
+    print(f"  {c.green}1{RESET} - 200 dígitos (recomendado — estável)")
+    print(f"  {c.green}2{RESET} - 25 dígitos (reage mais depressa, mas ruidoso)")
+    op = (input(f"  {c.cyan}Opção [1]:{RESET} ").strip() or "1")
+    ticks = 25 if op == "2" else 200
     from core.scanner import format_table, scan_symbols
-    ticks = int(os.environ.get("SCAN_TICKS", "200") or 200)   # amostra de dígitos
     print(f"  {c.dim}a medir payouts reais + últimos {ticks} dígitos de cada par...{RESET}")
     rows = await scan_symbols(client, ticks=ticks)
     print(format_table(rows, top=10))
@@ -234,19 +238,44 @@ async def step_catalog(client: DerivClient) -> str:
         print(f"\n  🏆 MELHOR PAR: {c.bold}{b['symbol']}{RESET} "
               f"(score {b['score']:+.4f} · payouts {b['motor_ratio']:.3f}/"
               f"{b['escudo_ratio']:.3f})")
-        return b["symbol"]
+        return b["symbol"], rows
     print(f"\n  {c.yellow}⚠️ Nenhum par passa os gates do Payout Sniper — a usar R_100.{RESET}")
-    return os.environ.get("DERIV_SYMBOL", "R_100")
+    return os.environ.get("DERIV_SYMBOL", "R_100"), rows
 
 
-def step_params(default_symbol: str) -> dict:
+def ask_pair(default_symbol: str, rows: list) -> str:
+    """Menu NUMERADO de pares: digitar só o número (ex.: 1)."""
+    opts = [r["symbol"] for r in rows if r.get("symbol") and "error" not in r][:8]
+    if not opts:
+        opts = ["R_100", "R_75", "R_50", "R_25", "R_10", "1HZ100V", "1HZ50V", "1HZ30V"]
+    if default_symbol and default_symbol not in opts:
+        opts.insert(0, default_symbol)
+    print(f"  {c.yellow}ℹ️  Digite apenas o NÚMERO do par (ou escreva o nome){RESET}")
+    for i, s in enumerate(opts, 1):
+        score = ""
+        for r in rows:
+            if r.get("symbol") == s and "score" in r:
+                score = f"  (score {r['score']:+.4f})"
+                break
+        tag = "  ⭐ recomendado" if s == default_symbol else ""
+        print(f"  {c.green}{i}{RESET} - {s}{score}{tag}")
+    while True:
+        raw = input(f"  {c.cyan}Escolha o par [{default_symbol}]:{RESET} ").strip()
+        if raw == "":
+            return default_symbol
+        if raw.isdigit():
+            n = int(raw)
+            if 1 <= n <= len(opts):
+                return opts[n - 1]
+            print(f"  {c.red}Número fora do menu (1-{len(opts)}).{RESET}")
+            continue
+        return raw.upper()
+
+
+def step_params(default_symbol: str, rows: list | None = None) -> dict:
     print(f"\n{c.bold}── PASSO 4 · PARÂMETROS DA SESSÃO ──{RESET}")
     default_sym = default_symbol or os.environ.get("DERIV_SYMBOL", "R_100")
-    print(f"  {c.yellow}ℹ️  Validado pela equipa: R_100 · outros pares funcionam mas o "
-          f"Payout Sniper bloqueia payouts baixos{RESET}")
-    sym = input(f"  {c.cyan}Par/Índice [{default_sym}] (ex.: R_100, R_75, R_50, R_25, R_10):"
-                f"{RESET} ").strip().upper()
-    symbol = sym or default_sym
+    symbol = ask_pair(default_sym, rows or [])
     stake = ask_float("Stake (USD)", 1.00, lo=0.35, hi=10000)
     tp = ask_float("TP da sessão (lucro alvo, USD)", 1.50, lo=0.10)
     sl_mag = ask_float("SL da sessão (perda máxima, USD) — ex.: 10", 10.00, lo=0.35)
@@ -365,8 +394,8 @@ async def main() -> int:
     step_account_type()
     client, _demo = await step_connect(app_id, token)
     try:
-        sym_default = await step_catalog(client)
-        p = step_params(sym_default)
+        sym_default, rows = await step_catalog(client)
+        p = step_params(sym_default, rows)
         await run_robot(client, p)
     finally:
         await client.close()
