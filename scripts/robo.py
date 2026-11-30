@@ -27,7 +27,7 @@ from core.deriv_client import DerivClient  # noqa: E402
 from core.marti import MartiEscudo  # noqa: E402
 from core.rest_api import DerivREST, DerivRESTError, RealAccountError  # noqa: E402
 from execute_hybrid import (  # noqa: E402
-    MOTOR, ESCUDO_MIN_RATIO, SessionGuard, enter, escudo_cfg,
+    MOTOR, ESCUDO_MIN_RATIO, SafeClient, SessionGuard, enter, escudo_cfg,
     load_day, save_day,
 )
 
@@ -204,8 +204,7 @@ async def step_connect(app_id: str, token: str):
         sys.exit(2)
 
     ws_url = rest.get_demo_ws_url(demo["account_id"])
-    client = DerivClient(ws_url=ws_url)
-    await client.connect()
+    client = SafeClient(rest, demo["account_id"])   # reconexão automática (4G)
     bal = await client.send({"balance": 1})
     b = bal.get("balance", {})
     loginid = str(b.get("loginid", ""))
@@ -324,6 +323,10 @@ async def run_robot(client: DerivClient, p: dict) -> None:
                 stake = round(min(marti.next_stake(), guard.headroom()), 2)
                 if stake <= 0:
                     print(f"  {c.red}🛑 SL da sessão durante recuperação{RESET}")
+                    if marti.lost:            # ciclo truncado conta como vermelho
+                        cycles += 1
+                        red += 1
+                        marti.reset()
                     break
                 status, profit = await enter(client, p["symbol"], escudo.contract_type,
                                              escudo.barrier, stake, ESCUDO_MIN_RATIO,

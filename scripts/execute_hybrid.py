@@ -26,9 +26,86 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from dotenv import load_dotenv  # noqa: E402
 
+from websockets.exceptions import ConnectionClosed  # noqa: E402
+
 from core.deriv_client import DerivAPIError, DerivClient  # noqa: E402
 from core.marti import MartiConfig, MartiEscudo  # noqa: E402
 from core.rest_api import DerivREST, DerivRESTError, RealAccountError  # noqa: E402
+
+
+class SafeClient:
+    """Cliente WS com RECONEXÃO automática (rede móvel) + OTP novo + retry de RateLimit.
+
+    Cada reconexão pede um URL novo com OTP à API REST (OTP é de uso único).
+    Expõe send/proposal/buy/proposal_open_contract/close — interface do DerivClient.
+    """
+
+    def __init__(self, rest: DerivREST, account_id: str):
+        self.rest = rest
+        self.account_id = account_id
+        self._client: DerivClient | None = None
+
+    async def _get(self) -> DerivClient:
+        if self._client is None:
+            ws_url = self.rest.get_demo_ws_url(self.account_id)
+            c = DerivClient(ws_url=ws_url)
+            await c.connect()
+            self._client = c
+        return self._client
+
+    async def _call(self, fn_name: str, *args, **kwargs):
+        last = None
+        for attempt in range(5):
+            try:
+                c = await self._get()
+                return await getattr(c, fn_name)(*args, **kwargs)
+            except DerivAPIError as e:
+                if "RateLimit" in str(e):
+                    wait = 8 * (attempt + 1)
+                    print(f"    ⏳ limite de velocidade da API — a aguardar {wait}s...")
+                    await asyncio.sleep(wait)
+                    last = e
+                    continue
+                raise
+            except (ConnectionClosed, OSError, EOFError, asyncio.TimeoutError) as e:
+                last = e
+                print(f"    🔌 ligação caiu ({type(e).__name__}) — a reconectar "
+                      f"({attempt + 1}/5)...")
+                try:
+                    if self._client:
+                        await self._client.close()
+                except Exception:
+                    pass
+                self._client = None
+                await asyncio.sleep(2 * (attempt + 1))
+        raise DerivAPIError(f"Ligação instável — desistiu após 5 tentativas: {last}")
+
+    async def send(self, payload: dict, timeout: float = 30.0) -> dict:
+        return await self._call("send", payload, timeout=timeout)
+
+    async def proposal(self, contract_type: str, amount: float, symbol: str,
+                       barrier: str | None = None, duration: int = 1,
+                       duration_unit: str = "t") -> dict:
+        return await self._call("proposal", contract_type, amount, symbol,
+                                barrier=barrier, duration=duration,
+                                duration_unit=duration_unit)
+
+    async def buy(self, proposal_id: str, price: float) -> dict:
+        return await self._call("buy", proposal_id, price)
+
+    async def proposal_open_contract(self, contract_id: int) -> dict:
+        return await self._call("proposal_open_contract", contract_id)
+
+    async def ticks_history(self, symbol: str, count: int = 200) -> dict:
+        return await self._call("ticks_history", symbol, count=count)
+
+    async def close(self) -> None:
+        try:
+            if self._client:
+                await self._client.close()
+        except Exception:
+            pass
+        self._client = None
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TRADES_LOG = os.path.join(BASE_DIR, "logs", "trades.csv")
