@@ -31,6 +31,7 @@ from websockets.exceptions import ConnectionClosed  # noqa: E402
 from core.deriv_client import DerivAPIError, DerivClient  # noqa: E402
 from core.marti import MartiConfig, MartiEscudo  # noqa: E402
 from core.rest_api import DerivREST, DerivRESTError, RealAccountError  # noqa: E402
+from core.trade_log import log_trade  # noqa: E402
 
 
 class SafeClient:
@@ -99,6 +100,12 @@ class SafeClient:
     async def ticks_history(self, symbol: str, count: int = 200) -> dict:
         return await self._call("ticks_history", symbol, count=count)
 
+    async def ticks(self, symbol: str):
+        return await self._call("ticks", symbol)
+
+    async def forget_all(self, kind: str = "ticks") -> dict:
+        return await self._call("forget_all", kind)
+
     async def close(self) -> None:
         try:
             if self._client:
@@ -108,7 +115,6 @@ class SafeClient:
         self._client = None
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TRADES_LOG = os.path.join(BASE_DIR, "logs", "trades.csv")
 DAILY_STATE = os.path.join(BASE_DIR, "data", "daily_state.json")
 
 # Motor: OverOne (payouts reais medidos: 1.220) | Recuperação: MARTI-ESCUDO60 (1.613)
@@ -124,16 +130,6 @@ def escudo_cfg(base: float, max_depth: int = 4, profit_factor: float = 0.613) ->
         win_prob=0.60, profit_factor=profit_factor, base_stake=base,
         recovery=0.75, max_depth=max_depth, max_stake=round(base * 20, 2),
     )
-
-
-def log_trade(row: dict) -> None:
-    os.makedirs(os.path.dirname(TRADES_LOG), exist_ok=True)
-    new = not os.path.exists(TRADES_LOG)
-    with open(TRADES_LOG, "a", newline="") as f:
-        w = csv.writer(f)
-        if new:
-            w.writerow(list(row.keys()))
-        w.writerow(list(row.values()))
 
 
 def load_day() -> dict:
@@ -220,10 +216,16 @@ async def enter(client: DerivClient, symbol: str, contract: str, barrier: str,
             profit = float(c.get("profit", 0) or 0)
             break
 
+    bal_after = None
+    try:
+        b = await client.send({"balance": 1})
+        bal_after = b.get("balance", {}).get("balance")
+    except Exception:                       # nunca falhar o log por causa do saldo
+        pass
     log_trade({"timestamp": now, "symbol": symbol, "contract_type": contract,
                "barrier": barrier, "stake": stake, "ask_price": ask,
                "payout": payout, "ev_pct": ev, "contract_id": cid,
-               "status": status, "profit": profit, "balance_after": None,
+               "status": status, "profit": profit, "balance_after": bal_after,
                "note": tag})
     day["pnl"] = round(day["pnl"] + profit, 2)
     day["trades"] += 1
@@ -244,20 +246,17 @@ async def main() -> int:
     guard = SessionGuard(args.sl, args.tp)
     ESCUDO = escudo_cfg(args.flat_stake)
 
+    marti = MartiEscudo(ESCUDO)
+    escada = " -> ".join(f"{s:.2f}" for s in marti.ladder)
     print(f"  PROTOCOLO HÍBRIDO | {args.symbol} | SESSÃO TP +{args.tp:.2f} / SL {args.sl:.2f} (rígido)")
     print(f"  Motor: OverOne (DIGITOVER 1) stake {args.flat_stake:.2f} | "
-          f"Recuperação: MARTI-ESCUDO60 (escada {ESCUDO.base_stake:.2f} -> "
-          f"{ESCUDO.base_stake * 2.854:.2f} -> {ESCUDO.base_stake * 7.50:.2f} -> "
-          f"{ESCUDO.base_stake * 19.74:.2f})")
+          f"Recuperação: MARTI-ESCUDO60 (escada real {escada})")
 
     demo = rest.get_demo_account()
-    ws_url = rest.get_demo_ws_url(demo["account_id"])
     day = load_day()
     print(f"  Conta DEMO {demo['account_id']} | PnL do dia: {day['pnl']:+.2f}")
 
-    client = DerivClient(ws_url=ws_url)
-    await client.connect()
-    marti = MartiEscudo(ESCUDO)
+    client = SafeClient(rest, demo["account_id"])  # reconexão automática + OTP novo por ligação
     mode = "MOTOR"
     recovery_target = 0.0
     entries = wins = losses = 0
@@ -267,11 +266,14 @@ async def main() -> int:
         loginid = str(bal.get("balance", {}).get("loginid", ""))
         if loginid.upper().startswith("CR"):
             raise RealAccountError(f"loginid {loginid} parece conta REAL — BLOQUEADO")
+        start_balance = float(bal.get("balance", {}).get("balance", 0))
 
         while not guard.done():
             if mode == "MOTOR":
-                stake = round(min(args.flat_stake, guard.headroom()), 2)
-                if stake <= 0:
+                available = round(start_balance + guard.pnl - 0.05, 2)
+                stake = round(min(args.flat_stake, guard.headroom(), available), 2)
+                if stake < 0.35:   # stake mínimo da Deriv — sem margem para operar
+                    print(f"  🛑 margem insuficiente ({stake:.2f} < 0.35 mínimo) — fim")
                     break
                 status, profit = await enter(client, args.symbol, MOTOR["contract"],
                                              MOTOR["barrier"], stake, MOTOR["min_ratio"],
@@ -296,9 +298,10 @@ async def main() -> int:
                 step = 0
                 while True:
                     step += 1
-                    stake = round(min(marti.next_stake(), guard.headroom()), 2)
-                    if stake <= 0:
-                        print(f"  🛑 SL da sessão durante recuperação")
+                    available = round(start_balance + guard.pnl - 0.05, 2)
+                    stake = round(min(marti.next_stake(), guard.headroom(), available), 2)
+                    if stake < 0.35:
+                        print(f"  🛑 margem insuficiente ({stake:.2f} < 0.35 mínimo)")
                         break
                     status, profit = await enter(client, args.symbol, ESCUDO.contract_type,
                                                  ESCUDO.barrier, stake, ESCUDO_MIN_RATIO,

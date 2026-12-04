@@ -30,9 +30,9 @@ from dotenv import load_dotenv  # noqa: E402
 from core.deriv_client import DerivClient  # noqa: E402
 from core.marti import MartiConfig, MartiEscudo  # noqa: E402
 from core.rest_api import DerivREST, DerivRESTError, RealAccountError  # noqa: E402
+from core.trade_log import log_trade  # noqa: E402
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TRADES_LOG = os.path.join(BASE_DIR, "logs", "trades.csv")
 DAILY_STATE = os.path.join(BASE_DIR, "data", "daily_state.json")
 
 # Payouts REAIS medidos (2026-11-28): UNDER6/OVER3 -> rácio 1.613
@@ -49,16 +49,6 @@ CFG = MartiConfig(
 )
 MIN_RATIO = 1.55
 WIN_PROB_FN = {"DIGITUNDER": lambda b: int(b) / 10, "DIGITOVER": lambda b: (9 - int(b)) / 10}
-
-
-def log_trade(row: dict) -> None:
-    os.makedirs(os.path.dirname(TRADES_LOG), exist_ok=True)
-    new = not os.path.exists(TRADES_LOG)
-    with open(TRADES_LOG, "a", newline="") as f:
-        w = csv.writer(f)
-        if new:
-            w.writerow(list(row.keys()))
-        w.writerow(list(row.values()))
 
 
 def load_day() -> dict:

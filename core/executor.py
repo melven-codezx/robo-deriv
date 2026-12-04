@@ -26,10 +26,10 @@ from typing import Optional
 
 from core.deriv_client import DerivClient, last_digit_from_quote
 from core.rest_api import DerivREST, RealAccountError
+from core.trade_log import log_trade
 from strategies.strategies import get_strategy, win_prob_of
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TRADES_LOG = os.path.join(BASE_DIR, "logs", "trades.csv")
 DAILY_STATE = os.path.join(BASE_DIR, "data", "daily_state.json")
 
 
@@ -100,13 +100,7 @@ class DigitTrader:
 
     # ---------------------------------------------------------- logging
     def _log_trade(self, r: TradeResult) -> None:
-        os.makedirs(os.path.dirname(TRADES_LOG), exist_ok=True)
-        new_file = not os.path.exists(TRADES_LOG)
-        with open(TRADES_LOG, "a", newline="") as f:
-            w = csv.writer(f)
-            if new_file:
-                w.writerow(list(asdict(r).keys()))
-            w.writerow(list(asdict(r).values()))
+        log_trade(asdict(r))
 
     # ---------------------------------------------------------- operação
     async def run(self) -> TradeResult:

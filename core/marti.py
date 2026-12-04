@@ -45,15 +45,21 @@ class MartiEscudo:
         return round(min(s, self.cfg.max_stake), 2)
 
     @property
-    def max_exposure(self) -> float:
-        """Exposição máxima teórica de um ciclo (soma dos passos até ao teto)."""
-        total, lost = 0.0, 0.0
+    def ladder(self) -> list[float]:
+        """Escada REAL de stakes por profundidade (0..max_depth-1), com teto aplicado."""
+        out: list[float] = []
+        lost = 0.0
         for d in range(self.cfg.max_depth):
             s = self.cfg.base_stake if d == 0 else round(
                 min((lost + self.cfg.recovery) / self.cfg.profit_factor, self.cfg.max_stake), 2)
-            total += s
+            out.append(round(s, 2))
             lost += s
-        return round(total, 2)
+        return out
+
+    @property
+    def max_exposure(self) -> float:
+        """Exposição máxima teórica de um ciclo (soma dos passos até ao teto)."""
+        return round(sum(self.ladder), 2)
 
     def record(self, won: bool, stake: float) -> float:
         """Regista entrada. Devolve lucro do ciclo (>0 verde, <0 vermelho, 0 = em curso)."""

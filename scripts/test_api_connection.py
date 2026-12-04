@@ -2,7 +2,7 @@
 ETAPA 2 — Validação da API da Deriv SEM CONTA (App ID público de testes).
 
 O que este script valida:
-  1. Conexão WebSocket ao servidor da API (wss://ws.derivws.com)
+  1. Conexão WebSocket ao servidor da API (wss://api.derivws.com/trading/v1/options/ws/public)
   2. Round-trip de pedidos (ping -> pong) e latência
   3. Contratos de Dígitos disponíveis para o símbolo (contracts_for)
   4. Histórico de ticks + distribuição do último dígito (ticks_history)

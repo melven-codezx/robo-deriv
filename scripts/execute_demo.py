@@ -90,7 +90,7 @@ def main() -> int:
     if result.balance_after is not None:
         print(f"  Saldo    : {result.balance_after:.2f}")
     print(f"  Nota     : {result.note}")
-    print(f"  💾 logs/trades.csv atualizado")
+    print(f"  💾 logs/trades_YYYY-MM-DD.csv atualizado (CSV por dia)")
     return 0
 
 

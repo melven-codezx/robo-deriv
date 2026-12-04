@@ -1,5 +1,5 @@
 # === Agente de Trading Dígitos (Deriv) — Dependências ===
-# API da Deriv: WebSocket (wss://api.derivws.com/websockets/v3)
+# API da Deriv: WebSocket (wss://api.derivws.com/trading/v1/options/ws/… — API atual 2026)
 
 # Cliente WebSocket assíncrono (essencial para a API da Deriv)
 websockets>=12.0

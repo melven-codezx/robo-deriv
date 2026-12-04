@@ -27,7 +27,6 @@
     animation: spin 14s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes pulse { 0%,100%{ opacity:1; transform:scale(1);} 50%{ opacity:.55; transform:scale(.92);} }
   @keyframes blink { 0%,100%{opacity:1;} 45%{opacity:.25;} }
   @keyframes float { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-7px);} }
 
@@ -66,13 +65,61 @@
   .v.white { color:#eef1ff; }
   .sub { font-size:11px; color:#8b93b8; margin-top:6px; letter-spacing:1px; }
 
-  /* barras TP/SL */
   .bars { margin-top:10px; }
   .bar { height:9px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; margin-top:8px; }
   .bar i { display:block; height:100%; border-radius:99px; }
   .bar.tp i { width:74%; background:linear-gradient(90deg,#00e5aa,#6affc8); box-shadow:0 0 14px rgba(0,229,170,.6); }
   .bar.sl i { width:22%; background:linear-gradient(90deg,#ff4d7d,#ff8c66); box-shadow:0 0 14px rgba(255,77,125,.55); }
   .bar-l { display:flex; justify-content:space-between; font-size:10.5px; letter-spacing:1.6px; color:#8b93b8; margin-top:9px; }
+
+  /* ============ CONFIGURAÇÕES ============ */
+  .cfg {
+    margin-top:20px; border-radius:18px; padding:22px 24px;
+    background: linear-gradient(160deg, rgba(28,22,66,.8), rgba(12,12,30,.9));
+    border:1px solid rgba(140,150,255,.2);
+    box-shadow:0 14px 34px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  .cfg h3 { font-size:12px; letter-spacing:2.8px; color:#8b93b8; margin-bottom:16px; }
+  .cfg-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+  .field label { display:block; font-size:10px; letter-spacing:2px; color:#7d86ad; margin-bottom:7px; }
+  .field input {
+    width:100%; background:#0c0e1e; border:1px solid rgba(122,249,255,.22); border-radius:10px;
+    padding:11px 13px; color:#e8ecff; font-family:inherit; font-size:14px; outline:none;
+  }
+  .field input:focus { border-color:rgba(122,249,255,.65); box-shadow:0 0 16px rgba(122,249,255,.18); }
+  .gales { display:flex; gap:8px; flex-wrap:wrap; }
+  .gale-btn {
+    width:42px; height:42px; border-radius:11px; border:1px solid rgba(140,150,255,.28);
+    background:rgba(255,255,255,.05); color:#c7cdf0; font-family:inherit; font-size:15px;
+    font-weight:700; cursor:pointer; transition:.15s;
+  }
+  .gale-btn:hover { border-color:rgba(122,249,255,.6); }
+  .gale-btn.on {
+    background:linear-gradient(135deg, rgba(122,249,255,.22), rgba(143,123,255,.22));
+    border-color:#7af9ff; color:#7af9ff; box-shadow:0 0 18px rgba(122,249,255,.35);
+  }
+  .lock-note { font-size:10px; letter-spacing:1.2px; color:#7d86ad; margin-top:9px; }
+  .ladder-box {
+    margin-top:16px; border:1px solid rgba(203,183,255,.35); border-radius:12px;
+    padding:14px 16px; background:rgba(203,183,255,.06); line-height:1.9;
+  }
+  .ladder-box .k { margin-bottom:6px; }
+  .ladder { color:#cbb7ff; letter-spacing:1.2px; font-size:14px; font-weight:700; }
+  .ladder .arrow { color:#5b6488; }
+  .cfg-actions { display:flex; gap:12px; margin-top:18px; flex-wrap:wrap; }
+  .btn {
+    padding:13px 26px; border-radius:12px; border:0; font-family:inherit; font-size:13px;
+    font-weight:700; letter-spacing:1.8px; cursor:pointer; transition:.15s;
+  }
+  .btn-run {
+    background:linear-gradient(135deg,#00e5aa,#3dffb0); color:#04220f;
+    box-shadow:0 8px 28px rgba(0,229,170,.35);
+  }
+  .btn-run:hover { transform:translateY(-2px); }
+  .btn-run:disabled { opacity:.5; cursor:wait; transform:none; }
+  .btn-stop {
+    background:rgba(255,80,120,.14); color:#ff7aa0; border:1px solid rgba(255,80,120,.45);
+  }
 
   /* ============ TERMINAL ============ */
   .term {
@@ -93,6 +140,7 @@
   .term-body {
     background: linear-gradient(180deg, #0b0d1c 0%, #090b16 100%);
     padding:22px 24px; font-size:13.5px; line-height:2.05;
+    max-height:460px; overflow-y:auto;
   }
   .ln { display:flex; gap:12px; white-space:nowrap; }
   .t { color:#5b6488; }
@@ -103,10 +151,11 @@
   .box {
     border:1px solid rgba(122,249,255,.35); border-radius:10px; padding:12px 16px;
     margin:10px 0; background:rgba(122,249,255,.05); color:#cfe8ff; line-height:1.9;
-    box-shadow:0 0 26px rgba(122,249,255,.10) inset;
+    box-shadow:0 0 26px rgba(122,249,255,.10) inset; white-space:normal;
   }
   .box.green-b { border-color:rgba(61,255,176,.4); background:rgba(61,255,176,.06); }
-  .ladder { color:#cbb7ff; letter-spacing:1.2px; }
+  .box.red-b { border-color:rgba(255,80,120,.4); background:rgba(255,80,120,.06); }
+  .ladder-t { color:#cbb7ff; letter-spacing:1.2px; }
   .cursor { display:inline-block; width:9px; height:17px; background:#7af9ff; vertical-align:middle;
     animation:blink 1.1s steps(1) infinite; border-radius:2px; box-shadow:0 0 12px rgba(122,249,255,.8); }
 
@@ -140,20 +189,14 @@
           <stop offset="0" stop-color="#7af9ff"/><stop offset="1" stop-color="#8f7bff"/>
         </linearGradient>
       </defs>
-      <!-- antena -->
       <line x1="66" y1="18" x2="66" y2="30" stroke="#5b6488" stroke-width="3"/>
       <circle cx="66" cy="14" r="6" fill="#ff7bf3"><animate attributeName="opacity" values="1;.3;1" dur="1.8s" repeatCount="indefinite"/></circle>
-      <!-- cabeça -->
       <rect x="20" y="30" width="92" height="72" rx="22" fill="url(#g1)" stroke="#4a4390" stroke-width="2"/>
-      <!-- olhos -->
       <rect x="36" y="52" width="22" height="14" rx="7" fill="url(#g2)"><animate attributeName="height" values="14;3.5;14" dur="4.2s" repeatCount="indefinite"/><animate attributeName="y" values="52;57.2;52" dur="4.2s" repeatCount="indefinite"/></rect>
       <rect x="74" y="52" width="22" height="14" rx="7" fill="url(#g2)"><animate attributeName="height" values="14;3.5;14" dur="4.2s" repeatCount="indefinite"/><animate attributeName="y" values="52;57.2;52" dur="4.2s" repeatCount="indefinite"/></rect>
-      <!-- boca -->
       <rect x="48" y="80" width="36" height="6" rx="3" fill="#3dffb0" opacity=".8"/>
-      <!-- orelhas -->
       <rect x="10" y="55" width="10" height="22" rx="5" fill="#4a4390"/>
       <rect x="112" y="55" width="10" height="22" rx="5" fill="#4a4390"/>
-      <!-- corpo -->
       <rect x="38" y="104" width="56" height="16" rx="8" fill="#12122e" stroke="#4a4390" stroke-width="2"/>
       <circle cx="66" cy="112" r="3" fill="#7af9ff"><animate attributeName="opacity" values="1;.2;1" dur="1.2s" repeatCount="indefinite"/></circle>
     </svg>
@@ -164,7 +207,7 @@
         <span class="badge demo">● CONTA DEMO</span>
         <span class="badge ok">PAYOUT SNIPER ON</span>
         <span class="badge ok">SL RÍGIDO</span>
-        <span class="badge live">PROTOCOLO HÍBRIDO</span>
+        <span class="badge live">GALE = MARTI-ESCUDO</span>
       </div>
     </div>
   </div>
@@ -180,8 +223,8 @@
     <div class="card">
       <div class="glow" style="background:#3dffb0;"></div>
       <div class="k">PnL DE HOJE</div>
-      <div class="v green">+5.48</div>
-      <div class="sub">3 sessões · 3 TPs 🎯</div>
+      <div class="v green" id="mPnl">+5.48</div>
+      <div class="sub" id="mSessoes">3 sessões · 3 TPs 🎯</div>
     </div>
     <div class="card">
       <div class="glow" style="background:#8f7bff;"></div>
@@ -192,12 +235,57 @@
     <div class="card">
       <div class="glow" style="background:#ff7bf3;"></div>
       <div class="k">SESSÃO ATUAL</div>
-      <div class="v pink">+2.20</div>
+      <div class="v pink" id="mSessao">+2.20</div>
       <div class="bars">
-        <div class="bar tp"><i></i></div>
-        <div class="bar sl"><i></i></div>
-        <div class="bar-l"><span>TP +1.50</span><span>SL −10.00</span></div>
+        <div class="bar tp"><i id="barTp"></i></div>
+        <div class="bar sl"><i id="barSl"></i></div>
+        <div class="bar-l"><span id="lblTp">TP +1.50</span><span id="lblSl">SL −10.00</span></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIGURAÇÕES ================= -->
+  <div class="cfg">
+    <h3>⚙️ CONFIGURAÇÕES DA SESSÃO · GALE = MARTI-ESCUDO</h3>
+    <div class="cfg-grid">
+      <div class="field">
+        <label>ENTRADA BASE (USD)</label>
+        <input id="cfgStake" type="number" min="0.35" step="0.01" value="5.00">
+      </div>
+      <div class="field">
+        <label>TP DA SESSÃO (LUCRO ALVO +)</label>
+        <input id="cfgTp" type="number" min="0.10" step="0.10" value="1.50">
+      </div>
+      <div class="field">
+        <label>SL RÍGIDO (PERDA MÁX. −, POSITIVO)</label>
+        <input id="cfgSl" type="number" min="0.35" step="0.50" value="10.00">
+      </div>
+      <div class="field">
+        <label>FATOR DO ESCUDO (PAYOUT − 1)</label>
+        <input id="cfgFactor" type="number" min="0.30" max="1.20" step="0.001" value="0.613">
+      </div>
+      <div class="field" style="grid-column:1/-1">
+        <label>Nº DE GALES (MARTI-ESCUDO · RECUPERAÇÃO PARCIAL 75%)</label>
+        <div class="gales" id="galesBox">
+          <button class="gale-btn" data-g="0">0</button>
+          <button class="gale-btn" data-g="1">1</button>
+          <button class="gale-btn" data-g="2">2</button>
+          <button class="gale-btn" data-g="3">3</button>
+          <button class="gale-btn on" data-g="4">4</button>
+        </div>
+        <div class="lock-note">🔒 TETO DE SEGURANÇA: 4 gales (perda máxima por ciclo CONHECIDA) · gale só APÓS perda · vitória repõe a base</div>
+      </div>
+    </div>
+
+    <div class="ladder-box">
+      <div class="k">ESCALADA MARTI-ESCUDO CALCULADA</div>
+      <div class="ladder" id="ladderOut">—</div>
+      <div class="sub" id="ladderInfo">—</div>
+    </div>
+
+    <div class="cfg-actions">
+      <button class="btn btn-run" id="btnRun" onclick="simular()">▶ SIMULAR SESSÃO</button>
+      <button class="btn btn-stop" id="btnStop" onclick="parar()" disabled>■ PARAR</button>
     </div>
   </div>
 
@@ -207,19 +295,12 @@
       <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
       <div class="term-title">TERMUX · ROBO DERIV — SESSÃO AO VIVO</div>
     </div>
-    <div class="term-body">
+    <div class="term-body" id="term">
       <div class="ln"><span class="t">14:32:01</span><span class="prompt">$</span><span class="cmd">robo start --stake 5 --tp 1.50 --sl 10</span></div>
       <div class="box">
         🤖 ROBO DERIV v5 · PROTOCOLO HÍBRIDO<br>
-        ⚙️ Motor: OverOne (80%) · stake 5.00 &nbsp;|&nbsp; 🛡️ Recuperação: MARTI-ESCUDO (5.00→14.27→37.50→98.70)<br>
+        ⚙️ Motor: OverOne (80%) · stake 5.00 &nbsp;|&nbsp; 🛡️ Recuperação: MARTI-ESCUDO (gale configurável · recuperação parcial 75%)<br>
         🎯 Sessão: TP +1.50 / SL −10.00 (rígido) &nbsp;|&nbsp; 🔒 SEGURANÇA: DEMO + Payout Sniper
-      </div>
-      <div class="ln"><span class="t">14:32:08</span><span class="ok">🟢 MOTOR</span><span class="cmd">stake 5.00 → WON (+1.10)</span><span class="dim">│ sessão: +1.10</span></div>
-      <div class="ln"><span class="t">14:32:21</span><span class="ok">🟢 MOTOR</span><span class="cmd">stake 5.00 → WON (+1.10)</span><span class="dim">│ sessão: +2.20</span></div>
-      <div class="ln"><span class="t">14:32:22</span><span class="info">🛡️ ESCUDO</span><span class="ladder">standby · escada carregada · 0 ciclos vermelhos</span></div>
-      <div class="box green-b">
-        🎯 <b>TP DA SESSÃO ATINGIDO</b> · +2.20 &nbsp;│&nbsp; 2W / 0L &nbsp;│&nbsp; PnL HOJE: <b style="color:#3dffb0;">+5.48</b><br>
-        ✅ Recuperação não precisou de entrar · Próxima sessão pronta
       </div>
       <div class="ln"><span class="t">14:32:23</span><span class="prompt">$</span><span class="cursor"></span></div>
     </div>
@@ -237,13 +318,234 @@
     <div class="cmd-card">
       <h3>🚀 OPERAR</h3>
       <div class="cmd-line">python -m scripts.robo <b>--stake 5 --tp 1.5 --sl 10</b></div>
-      <div class="cmd-line">python -m scripts.robo <b>--modo hibrido</b> <span style="color:#5b6488;"># motor+escudo</span></div>
+      <div class="cmd-line">python -m scripts.robo <b>--gales 4</b> <span style="color:#5b6488;"># marti-escudo</span></div>
       <div class="cmd-line">python -m scripts.robo <b>--status</b> <span style="color:#5b6488;"># painel + saldo</span></div>
       <div class="cmd-line" style="border-color:rgba(255,80,120,.35); color:#ff8ca4;">🚫 BLOQUEIO TOTAL DE CONTA REAL</div>
     </div>
   </div>
 
-  <footer>ROBO DERIV · MARTI-ESCUDO v5 · GROK-STYLE DESIGN · MOCKUP 2026-11-28</footer>
+  <footer>ROBO DERIV · MARTI-ESCUDO v5 · GROK-STYLE DESIGN · MOCKUP 2026-12-01</footer>
 </div>
+
+<script>
+/* ═══════════ MARTI-ESCUDO — cópia EXATA de core/marti.py ═══════════
+   Recuperação parcial (75%) · teto de profundidade (0–4) · teto stake = base×20
+   Gale SÓ após perda · vitória → lucro ≈ alvo e RESET · teto → aceita perda e RESET */
+function escudoCfg(base, maxDepth, profitFactor) {
+  return {
+    name: 'MartiEscudo60', contract: 'DIGITUNDER', barrier: 6, winProb: 0.60,
+    profitFactor: profitFactor, baseStake: base, recovery: 0.75,
+    maxDepth: maxDepth, maxStake: Math.round(base * 20 * 100) / 100
+  };
+}
+
+class MartiEscudo {
+  constructor(cfg) {
+    this.cfg = cfg;
+    this.lost = 0; this.depth = 0;
+    this.total = 0; this.cycles = 0; this.cycleLosses = 0;
+  }
+  reset() { this.lost = 0; this.depth = 0; }
+  nextStake() {
+    if (this.depth === 0) return this.cfg.baseStake;
+    const s = (this.lost + this.cfg.recovery) / this.cfg.profitFactor;
+    return Math.round(Math.min(s, this.cfg.maxStake) * 100) / 100;
+  }
+  record(won, stake) {
+    if (won) {
+      const profit = Math.round((stake * this.cfg.profitFactor - this.lost) * 10000) / 10000;
+      this.total = Math.round((this.total + profit) * 10000) / 10000;
+      this.cycles++; this.reset();
+      return profit;
+    }
+    this.lost = Math.round((this.lost + stake) * 10000) / 10000;
+    this.depth++;
+    if (this.depth >= this.cfg.maxDepth) {
+      const loss = -this.lost;
+      this.total = Math.round((this.total + loss) * 10000) / 10000;
+      this.cycles++; this.cycleLosses++;
+      this.reset();
+      return loss;
+    }
+    return 0;
+  }
+  exposicao() {
+    let total = 0, lost = 0;
+    for (let d = 0; d < this.cfg.maxDepth; d++) {
+      const s = d === 0
+        ? this.cfg.baseStake
+        : Math.round(Math.min((lost + this.cfg.recovery) / this.cfg.profitFactor, this.cfg.maxStake) * 100) / 100;
+      total += s; lost += s;
+    }
+    return Math.round(total * 100) / 100;
+  }
+}
+
+/* ═══════════ estado + UI ═══════════ */
+let gales = 4;
+let aCorrer = false;
+
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll('.gale-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.gale-btn').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    gales = parseInt(b.dataset.g, 10);
+    atualizarLadder();
+  });
+});
+['cfgStake','cfgTp','cfgSl','cfgFactor'].forEach(id => $(id).addEventListener('input', atualizarLadder));
+
+function cfgAtual() {
+  const base = Math.max(0.35, parseFloat($('cfgStake').value) || 5);
+  const tp = Math.max(0.10, parseFloat($('cfgTp').value) || 1.5);
+  const sl = Math.max(0.35, parseFloat($('cfgSl').value) || 10);
+  const f = Math.min(1.2, Math.max(0.3, parseFloat($('cfgFactor').value) || 0.613));
+  return { base, tp, sl, f, cfg: escudoCfg(base, gales, f) };
+}
+
+function atualizarLadder() {
+  const { base, tp, sl, cfg } = cfgAtual();
+  const m = new MartiEscudo(cfg);
+  const passos = [];
+  let lost = 0;
+  for (let d = 0; d < cfg.maxDepth; d++) {
+    const s = d === 0 ? cfg.baseStake
+      : Math.round(Math.min((lost + cfg.recovery) / cfg.profitFactor, cfg.maxStake) * 100) / 100;
+    passos.push(s.toFixed(2));
+    lost += s;
+  }
+  $('ladderOut').innerHTML = passos.length
+    ? passos.join(' <span class="arrow">→</span> ')
+    : 'sem gale (apenas motor na base)';
+  $('ladderInfo').textContent =
+    `exposição máxima por ciclo: ${m.exposicao().toFixed(2)} USD · teto stake ${cfg.maxStake.toFixed(2)} · ` +
+    `recuperação parcial 75% · win escudo 60% · TP ${tp.toFixed(2)} / SL −${sl.toFixed(2)}`;
+  $('lblTp').textContent = 'TP +' + tp.toFixed(2);
+  $('lblSl').textContent = 'SL −' + sl.toFixed(2);
+}
+
+/* ═══════════ simulador de sessão ═══════════ */
+let relogio = 14 * 3600 + 32 * 60 + 30;
+function hhmmss() {
+  relogio += 7 + Math.floor(Math.random() * 9);
+  const h = Math.floor(relogio / 3600) % 24, m = Math.floor(relogio / 60) % 60, s = relogio % 60;
+  return [h, m, s].map(x => String(x).padStart(2, '0')).join(':');
+}
+function linha(html) {
+  const term = $('term');
+  const cur = term.querySelector('.cursor')?.parentElement;
+  const div = document.createElement('div');
+  div.className = 'ln';
+  div.innerHTML = `<span class="t">${hhmmss()}</span>` + html;
+  term.insertBefore(div, cur || null);
+  term.scrollTop = term.scrollHeight;
+}
+function caixa(html, cls) {
+  const term = $('term');
+  const cur = term.querySelector('.cursor')?.parentElement;
+  const div = document.createElement('div');
+  div.className = 'box' + (cls ? ' ' + cls : '');
+  div.innerHTML = html;
+  term.insertBefore(div, cur || null);
+  term.scrollTop = term.scrollHeight;
+}
+
+function parar() {
+  aCorrer = false;
+  $('btnRun').disabled = false;
+  $('btnStop').disabled = true;
+}
+
+async function simular() {
+  if (aCorrer) return;
+  aCorrer = true;
+  $('btnRun').disabled = true;
+  $('btnStop').disabled = false;
+
+  const { base, tp, sl, f, cfg } = cfgAtual();
+  const m = new MartiEscudo(cfg);
+  let sessao = 0, w = 0, l = 0, n = 0;
+
+  caixa(
+    `🤖 ROBO DERIV v5 · PROTOCOLO HÍBRIDO<br>` +
+    `⚙️ Motor: OverOne (80%) · stake base ${base.toFixed(2)} &nbsp;|&nbsp; ` +
+    `🛡️ MARTI-ESCUDO: ${gales} gale(s) · escada ${(function(){
+      const p = []; let lost = 0;
+      for (let d = 0; d < cfg.maxDepth; d++) {
+        const s = d === 0 ? cfg.baseStake : Math.round(Math.min((lost + cfg.recovery) / cfg.profitFactor, cfg.maxStake) * 100) / 100;
+        p.push(s.toFixed(2)); lost += s;
+      }
+      return p.join('→') || 'sem gale';
+    })()}<br>` +
+    `🎯 Sessão: TP +${tp.toFixed(2)} / SL −${sl.toFixed(2)} (rígido) &nbsp;|&nbsp; ` +
+    `🔒 SEGURANÇA: DEMO + gales ≤ 4 + teto ${cfg.maxStake.toFixed(2)}`
+  );
+
+  while (aCorrer && sessao < tp && sessao > -sl && n < 40) {
+    // MARTI-ESCUDO: stake da base OU da escada de recuperação (só após perda)
+    let stake = m.nextStake();
+    stake = Math.round(Math.min(stake, sl + sessao > 0 ? stake : stake) * 100) / 100;
+    // SL rígido: nunca arriscar mais do que o SL restante
+    const headroom = Math.round((sl + sessao) * 100) / 100;
+    if (stake > headroom) stake = Math.max(0.35, headroom);
+    if (headroom <= 0) break;
+
+    const emEscudo = m.depth > 0;
+    const winProb = emEscudo ? 0.60 : 0.80;
+    const win = Math.random() < winProb;
+
+    const antes = sessao;
+    const resCiclo = m.record(win, stake);
+    const ganho = win ? stake * f : -stake;
+    sessao = Math.round((sessao + ganho) * 10000) / 10000;
+    n++;
+    if (win) w++; else l++;
+
+    if (win) {
+      linha(
+        `<span class="${emEscudo ? 'info' : 'ok'}">${emEscudo ? '🛡️ ESCUDO' : '🟢 MOTOR'}</span>` +
+        `<span class="cmd">stake ${stake.toFixed(2)} → WON (+${(stake * f).toFixed(2)})</span>` +
+        `<span class="dim">│ sessão: ${sessao >= 0 ? '+' : ''}${sessao.toFixed(2)}` +
+        (resCiclo !== 0 ? ` │ ciclo ${resCiclo > 0 ? '🟢' : '🔴'} ${resCiclo > 0 ? '+' : ''}${resCiclo.toFixed(2)}` : '') +
+        `</span>`
+      );
+    } else {
+      linha(
+        `<span class="${emEscudo ? 'info' : 'warn'}">${emEscudo ? '🛡️ ESCUDO' : '🟢 MOTOR'}</span>` +
+        `<span class="cmd">stake ${stake.toFixed(2)} → LOST (−${stake.toFixed(2)})</span>` +
+        `<span class="dim">│ sessão: ${sessao.toFixed(2)}` +
+        (resCiclo !== 0 ? ` │ ciclo 🔴 ${resCiclo.toFixed(2)} (teto atingido)` : ` │ escada depth ${m.depth}/${cfg.maxDepth}`) +
+        `</span>`
+      );
+    }
+    if (m.depth > 0 && resCiclo === 0 && !win) {
+      linha(`<span class="info">🛡️ ESCUDO</span><span class="ladder-t">próxima entrada ${m.nextStake().toFixed(2)} · recuperar ${m.lost.toFixed(2)} (75%)</span>`);
+    }
+    await new Promise(r => setTimeout(r, 650));
+  }
+
+  if (!aCorrer) {
+    caixa(`⏹️ <b>SESSÃO PARADA PELO OPERADOR</b> · ${sessao >= 0 ? '+' : ''}${sessao.toFixed(2)} │ ${w}W / ${l}L`, 'red-b');
+    return;
+  }
+
+  if (sessao >= tp) {
+    caixa(
+      `🎯 <b>TP DA SESSÃO ATINGIDO</b> · +${sessao.toFixed(2)} &nbsp;│&nbsp; ${w}W / ${l}L &nbsp;│&nbsp; ${n} entradas<br>` +
+      `✅ MARTI-ESCUDO: ${m.cycles} ciclo(s) · ${m.cycleLosses} vermelho(s) · Próxima sessão pronta`, 'green-b'
+    );
+  } else {
+    caixa(
+      `🛑 <b>SL RÍGIDO ATINGIDO</b> · ${sessao.toFixed(2)} &nbsp;│&nbsp; ${w}W / ${l}L &nbsp;│&nbsp; ${n} entradas<br>` +
+      `⚠️ Perda limitada por contrato (teto de gales) · STOP da sessão respeitado`, 'red-b'
+    );
+  }
+  parar();
+}
+
+atualizarLadder();
+</script>
 </body>
 </html>
