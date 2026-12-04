@@ -4,7 +4,7 @@ scripts/robo.py — ROBO DERIV · MARTI-ESCUDO v5 — interface interativa para 
 
 FLUXO (exigido pelo Supervisor):
   1) Pergunta o TOKEN (nunca ecoado) — pode guardar em config/.env
-  2) Modo: 1 - Demo (Virtual) | 2 - Real (BLOQUEADO) | 3 - ⚡ Catálogo 60s em tempo real
+  2) Conta: 1 - Demo (Virtual) | 2 - Real  -> REAL ESTÁ BLOQUEADO por política
   3) Acede à conta (mostra conta + saldo)
   4) Pergunta: Stake, TP, SL, Nº de GALES (máx. 4), Duração do TICKET (ticks)
   5) Inicia o robô (protocolo híbrido: motor OverOne + MARTI-ESCUDO nas perdas)
@@ -175,11 +175,10 @@ def step_credentials() -> tuple[str, str]:
     return app_id, token
 
 
-def step_account_type() -> str:
-    print(f"\n{c.bold}── PASSO 2 · MODO DE OPERAÇÃO ──{RESET}")
+def step_account_type() -> None:
+    print(f"\n{c.bold}── PASSO 2 · TIPO DE CONTA ──{RESET}")
     print(f"  1 - Demo (Virtual)")
     print(f"  2 - Real")
-    print(f"  3 - ⚡ Catálogo 60s (tempo real — encontra o melhor par)")
     op = input(f"  {c.cyan}Opção [1]:{RESET} ").strip() or "1"
     if op == "2":
         print(f"""
@@ -187,10 +186,9 @@ def step_account_type() -> str:
   {c.red}   Este agente opera EXCLUSIVAMENTE em conta DEMO (virtual).{RESET}
   {c.red}   A terminar por segurança. Reinicie e escolha a opção 1.{RESET}""")
         sys.exit(2)
-    if op not in ("1", "3"):
+    if op != "1":
         print(f"  {c.red}Opção inválida.{RESET}")
         sys.exit(2)
-    return op
 
 
 async def step_connect(app_id: str, token: str):
@@ -228,12 +226,19 @@ async def step_catalog(client: DerivClient) -> tuple[str, list]:
     print(f"  {c.yellow}ℹ️  Amostra de dígitos para análise:{RESET}")
     print(f"  {c.green}1{RESET} - 200 dígitos (recomendado — estável)")
     print(f"  {c.green}2{RESET} - 25 dígitos (reage mais depressa, mas ruidoso)")
+    print(f"  {c.green}3{RESET} - ⚡ 60s em tempo real (ticks ao vivo)")
     op = (input(f"  {c.cyan}Opção [1]:{RESET} ").strip() or "1")
-    ticks = 25 if op == "2" else 200
-    from core.scanner import format_table, scan_symbols
-    print(f"  {c.dim}a medir payouts reais + últimos {ticks} dígitos de cada par...{RESET}")
-    rows = await scan_symbols(client, ticks=ticks)
-    print(format_table(rows, top=10))
+    if op == "3":
+        from core.live_catalog import format_live_table, live_catalog
+        print(f"  {c.dim}a subscrever ticks ao vivo de todos os pares por 60s...{RESET}")
+        rows = await live_catalog(client, seconds=60)
+        print(format_live_table(rows, top=10, seconds=60))
+    else:
+        ticks = 25 if op == "2" else 200
+        from core.scanner import format_table, scan_symbols
+        print(f"  {c.dim}a medir payouts reais + últimos {ticks} dígitos de cada par...{RESET}")
+        rows = await scan_symbols(client, ticks=ticks)
+        print(format_table(rows, top=10))
     eligible = [r for r in rows if r.get("ok")]
     if eligible:
         b = eligible[0]
@@ -393,30 +398,9 @@ async def run_robot(client: DerivClient, p: dict) -> None:
 async def main() -> int:
     banner()
     app_id, token = step_credentials()
-    modo = step_account_type()
+    step_account_type()
     client, _demo = await step_connect(app_id, token)
     try:
-        if modo == "3":
-            from core.live_catalog import format_live_table, live_catalog
-            print(f"\n{c.bold}── ⚡ CATÁLOGO 60s EM TEMPO REAL ──{RESET}")
-            print(f"  {c.dim}a subscrever ticks ao vivo de todos os pares por 60s...{RESET}")
-            rows = await live_catalog(client, seconds=60)
-            print(format_live_table(rows, top=10, seconds=60))
-            elig = [r for r in rows if r.get("ok")]
-            best = (elig[0]["symbol"] if elig
-                    else (rows[0]["symbol"] if rows else "R_100"))
-            if elig:
-                b = elig[0]
-                print(f"\n  🏆 MELHOR PAR (60s ao vivo): {c.bold}{b['symbol']}{RESET} "
-                      f"(score {b['score']:+.4f} · dígito quente {b.get('best_digit')})")
-            raw = input(f"  {c.cyan}Iniciar robô DEMO com o melhor par ({best})? (s/N):"
-                        f"{RESET} ").strip().lower()
-            if raw != "s":
-                print(f"  {c.green}⚡ Catálogo concluído — até à próxima.{RESET}")
-                return 0
-            p = step_params(best, rows)
-            await run_robot(client, p)
-            return 0
         sym_default, rows = await step_catalog(client)
         p = step_params(sym_default, rows)
         await run_robot(client, p)

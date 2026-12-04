@@ -11,7 +11,7 @@ git clone https://github.com/melven-codezx/robo-deriv && cd robo-deriv
 bash setup.sh
 python scripts/robo.py        # 🤖 robô interativo (pergunta tudo)
 ```
-O robô pergunta: **Token → Demo/Real/Catálogo 60s → Stake → TP → SL → Nº de gales (máx. 4)
+O robô pergunta: **Token → Demo/Real → Stake → TP → SL → Nº de gales (máx. 4)
 → Duração do ticket (ticks)** e arranca. O token pode ficar guardado em `config/.env`.
 
 ## 📊 DURAÇÃO DOS TICKETS
